@@ -17,6 +17,7 @@ input,select,button{font:inherit;color:inherit;height:44px;border:1px solid var(
 .x{padding:0;border-color:transparent;font-size:22px}.x:disabled{visibility:hidden}
 .acts{display:flex;flex-wrap:wrap;gap:8px}#add{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 fieldset{border:0;padding:0;margin:14px 0 0;display:grid;grid-template-columns:1fr 1fr}fieldset[hidden]{display:none}
+legend{padding:0 0 4px;font-size:14px;color:var(--soft)}.warn{font-weight:600}#again{margin-bottom:16px}
 fieldset label{border:1px solid var(--line);padding:9px 10px 6px;cursor:pointer;text-align:center;font-weight:600;line-height:1.25}
 fieldset label:first-of-type{border-radius:6px 0 0 6px}fieldset label:last-of-type{border-radius:0 6px 6px 0;border-left:0}
 fieldset input{position:absolute;opacity:0;width:1px;height:1px}label:has(:checked){background:var(--pop);color:var(--onpop)}label:has(:focus-visible){outline:3px solid var(--ink)}

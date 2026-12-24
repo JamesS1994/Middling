@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Middling: find a fair place to meet</title>
-<meta name="description" content="Enter two or more UK towns or postcodes and see roughly where the middle is.">
+<meta name="description" content="Enter two or more UK towns or postcodes and find a fair place to meet, by driving time or straight line.">
 <meta name="theme-color" content="#a80d52">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
@@ -12,7 +12,8 @@
 <header><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M17 82V24L50 60 83 24V82" fill="none" stroke="#fff" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/><circle cx="50" cy="60" r="15" fill="#bfe3ee" stroke="#a80d52" stroke-width="5"/></svg><div><h1>Middling</h1><p>Find a fair place to meet</p></div></header>
 <form id="form" autocomplete="off"><div id="rows"></div><datalist id="towns"></datalist>
 <div class="acts"><button type="button" id="add">Add a home</button><button type="button" id="ex6">Show an example</button><button type="button" id="clear">Clear</button></div>
-<fieldset id="how" hidden><label><input type="radio" name="m" id="avg" value="avg" checked>Overall middle</label><label><input type="radio" name="m" id="fair" value="fair">Nobody goes too far</label></fieldset></form>
+<fieldset id="by"><legend>Work out the middle by</legend><label><input type="radio" name="by" id="drive" value="drive" checked>Driving time</label><label><input type="radio" name="by" id="line" value="line">Straight line</label></fieldset>
+<fieldset id="how" hidden><legend>What matters most</legend><label><input type="radio" name="m" id="avg" value="avg" checked><span id="avgText">Least driving overall</span></label><label><input type="radio" name="m" id="fair" value="fair">Nobody goes too far</label></fieldset></form>
 <div id="map" role="region" aria-label="Map of the UK"></div>
 <section id="out" aria-live="polite"><p>Loading the map…</p></section>
 <script src="vendor/leaflet/leaflet.js"></script>

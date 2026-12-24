@@ -2,7 +2,7 @@
 const $=i=>document.getElementById(i),el=(t,c,s)=>{const e=document.createElement(t);if(c)e.className=c;if(s!=null)e.textContent=s;return e};
 const KEY='middling-v1',BLANK=[{n:'',q:''},{n:'',q:''}];
 const SIX=[['Home 1','Southampton'],['Home 2','Leeds'],['Home 3','Manchester'],['Home 4','Bristol'],['Home 5','Norwich'],['Home 6','Edinburgh']].map(([n,q])=>({n,q}));
-let st={rows:BLANK.map(r=>({...r})),m:'avg'},places=[],map,pins,turn=0;
+let st={rows:BLANK.map(r=>({...r})),m:'avg',by:'drive'},places=[],map,pins,turn=0;
 
 /* ---- geography ---- */
 const R=3958.8,rad=Math.PI/180;
@@ -52,6 +52,45 @@ function find(q){const k=q.trim().toLowerCase();if(!k)return Promise.resolve([])
 const NATION={ENG:'England',SCT:'Scotland',WLS:'Wales',NIR:'Northern Ireland'};
 const describe=p=>{const b=p.pop<100000&&nearest(p,60000,1,p)[0];return `${p.name}, ${p.area||NATION[p.nat]}`+(b?` (near ${b.t.name})`:'')};
 
+/* ---- driving times, from the public OSRM server ---- */
+const OSRM='https://router.project-osrm.org/table/v1/driving/';
+const centre=(homes,m)=>homes.length>2&&m==='fair'?fairest(homes):mean(homes);
+// Seconds from every home to every town: one row per home, null where there is no road route.
+async function drives(homes,towns){
+  const at=p=>p.lon.toFixed(3)+','+p.lat.toFixed(3),n=homes.length;
+  const u=OSRM+[...homes,...towns].map(at).join(';')+`?sources=${homes.map((_,i)=>i).join(';')}&destinations=${towns.map((_,i)=>n+i).join(';')}`;
+  const r=await fetch(u,{signal:AbortSignal.timeout(12000)});
+  if(!r.ok)throw Error('Driving times failed: '+r.status);
+  const j=await r.json();if(j.code!=='Ok')throw Error('Driving times failed: '+j.code);
+  return j.durations;
+}
+// Towns within reach of a point, biggest first, spaced out so they cover the whole area.
+function spread(p,reach,gap,max){
+  const near=min=>places.filter(t=>t.pop>=min&&!t.part&&miles(p,t)<=reach);
+  let from=near(5000);if(from.length<8)from=near(1000);
+  const out=[];for(const t of from){if(out.length>=max)break;if(out.every(o=>miles(o,t)>=gap))out.push(t)}return out;
+}
+async function plan(homes,m){
+  const fair=m==='fair'||homes.length===2,mid=centre(homes,m),reach=Math.max(40,.7*Math.max(...homes.map(h=>miles(h,mid))));
+  const seen=new Map(),worst=o=>Math.max(...o.vals),sum=o=>o.vals.reduce((a,b)=>a+b,0);
+  const rank=()=>[...seen.values()].sort((a,b)=>fair?worst(a)-worst(b)||sum(a)-sum(b):sum(a)-sum(b)||worst(a)-worst(b));
+  const time=async towns=>{towns=towns.filter(t=>!seen.has(t));if(!towns.length)return;const d=await drives(homes,towns);
+    towns.forEach((t,j)=>{const vals=d.map(r=>r[j]);if(vals.every(v=>v!=null))seen.set(t,{t,vals})})};
+  const room=Math.max(10,90-homes.length);               // the server accepts 100 points at a time
+  await time(spread(mid,reach,reach/7,Math.min(60,room))); // a wide look,
+  if(!seen.size)return null;
+  await time(nearest(rank()[0].t,5000,Math.min(40,room)).map(n=>n.t)); // then a closer one around the best town
+  const [best,...rest]=rank(),others=[];
+  for(const o of rest){if(others.length===3)break;if([best,...others].every(x=>miles(x.t,o.t)>=4))others.push(o)}
+  return {mid:best.t,label:best.t.name,title:`Meet in ${best.t.name}`,vals:best.vals,fmt:clock,head:'How long each drive is',
+    foot:'Typical driving times without traffic, so allow extra on busy days.',listHead:fair?'Other good towns, by longest drive':'Other good towns, by total driving',
+    list:others.map(o=>[o.t.name,clock(fair?worst(o):sum(o))])};
+}
+const clock=s=>{let m=Math.round(s/60);if(m<1)return 'under a minute';if(m>10)m=Math.round(m/5)*5;const h=Math.floor(m/60);m%=60;return [h&&h+' hr',(m||!h)&&m+' min'].filter(Boolean).join(' ')};
+const plans=new Map();
+function byRoad(homes,m){const k=(homes.length>2?m:'')+homes.map(h=>h.lat+','+h.lon).join(';');
+  if(!plans.has(k)){const p=plan(homes,m);plans.set(k,p);p.catch(()=>plans.delete(k))}return plans.get(k)}
+
 /* ---- form ---- */
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch{}};
 function drawRows(){
@@ -81,6 +120,7 @@ $('form').onsubmit=e=>e.preventDefault();
 $('add').onclick=()=>{st.rows.push({n:'',q:''});drawRows();update();$('place'+(st.rows.length-1)).focus()};
 $('clear').onclick=()=>setRows(BLANK);$('ex6').onclick=()=>setRows(SIX);
 for(const i of['avg','fair'])$(i).onchange=()=>{st.m=i;update()};
+for(const i of['drive','line'])$(i).onchange=()=>{st.by=i;update()};
 
 /* ---- map ---- */
 const HOUSE='<svg viewBox="0 0 30 30"><path d="M15 2 1 14h4v14h20V14h4z" style="fill:var(--ink);stroke:var(--bg);stroke-width:1.5"/></svg>';
@@ -92,24 +132,41 @@ async function update(){
   save();const mine=++turn,hits=await Promise.all(st.rows.map(r=>find(r.q).catch(()=>[])));
   if(mine!==turn)return; // something newer was typed while we waited
   const homes=st.rows.map((r,i)=>{const p=hits[i][r.i||0];return p&&{lat:p.lat,lon:p.lon,who:r.n.trim()||p.name||p.code,where:p.name||p.code}}).filter(Boolean);
-  $('how').hidden=homes.length<3;$(st.m).checked=true;pins.clearLayers();
+  $('how').hidden=homes.length<3;$(st.m).checked=$(st.by).checked=true;$('avgText').textContent=st.by==='drive'?'Least driving overall':'Overall middle';pins.clearLayers();
   const o=$('out');
   if(homes.length<2){homes.forEach(h=>pin(h,h.who));o.replaceChildren(el('p','','Enter at least two homes to see the middle.'));return}
-  const mid=homes.length>2&&st.m==='fair'?fairest(homes):mean(homes);
+  let plan,note='';
+  if(st.by==='drive'){
+    homes.forEach(h=>pin(h,h.who));o.replaceChildren(el('p','','Working out driving times…'));
+    try{plan=await byRoad(homes,st.m);if(!plan)note='There is no road route between all of these homes, so this is the straight-line middle.'}
+    catch(e){console.error(e);note='Driving times are not available right now, so this is the straight-line middle.'}
+    if(mine!==turn)return;
+    pins.clearLayers();
+  }
+  show(homes,plan||byLine(homes,st.m),note);
+}
+function byLine(homes,m){
+  const mid=centre(homes,m),near=nearest(mid,8000,4),mi=d=>d<1?'under a mile':Math.round(d)===1?'1 mile':Math.round(d)+' miles';
+  return {mid,label:'The middle',title:`The middle is near ${near[0].t.name}`,vals:homes.map(h=>miles(h,mid)),fmt:mi,head:'How far each home is',
+    foot:'Straight-line miles. Driving will be further.',listHead:'Towns closest to the middle',list:near.map(n=>[n.t.name,mi(n.d)])};
+}
+function show(homes,{mid,label,title,vals,fmt,head,foot,listHead,list},note){
   for(const h of homes)L.polyline([[h.lat,h.lon],[mid.lat,mid.lon]],{className:'way',weight:3,dashArray:'2 7'}).addTo(pins);
-  homes.forEach(h=>pin(h,h.who));pin(mid,'The middle',1);
+  homes.forEach(h=>pin(h,h.who));pin(mid,label,1);
   map.fitBounds(L.latLngBounds([...homes,mid].map(p=>[p.lat,p.lon])),{paddingTopLeft:[40,75],paddingBottomRight:[110,40],maxZoom:13,animate:false});
-  const near=nearest(mid,8000,4),ds=homes.map(h=>miles(h,mid)),top=Math.max(...ds,1),title=`The middle is near ${near[0].t.name}`;
-  const a=el('a','','Open the middle in Google Maps');a.href=`https://www.google.com/maps/search/?api=1&query=${mid.lat.toFixed(4)},${mid.lon.toFixed(4)}`;a.target='_blank';a.rel='noopener';
+  const top=Math.max(...vals,1),a=el('a','','Open in Google Maps');
+  a.href=`https://www.google.com/maps/search/?api=1&query=${mid.lat.toFixed(4)},${mid.lon.toFixed(4)}`;a.target='_blank';a.rel='noopener';
   const copy=el('button','','Copy to share');copy.type='button';copy.id='copy';
-  copy.onclick=async()=>{const t=title+'.\n'+homes.map((h,i)=>`${h.who} (${h.where}): about ${Math.round(ds[i])} miles`).join('\n')+'\n'+a.href;try{await navigator.clipboard.writeText(t);copy.textContent='Copied'}catch{copy.textContent='Copying was blocked'}};
-  const ul=el('ul');near.forEach(n=>{const l=el('li');l.append(el('span','',n.t.name),el('span','',n.d<1?'under a mile':`${Math.round(n.d)} mile${Math.round(n.d)===1?'':'s'}`));ul.append(l)});
-  const pa=el('p');pa.append(a);
-  o.replaceChildren(el('h2','',title),pa,copy,el('h3','','How far each home is'),...homes.map((h,i)=>{const d=el('div','j'),b=el('i');b.style.width=ds[i]/top*100+'%';d.append(el('b','',h.who),el('span','',Math.round(ds[i])+' miles'),b);return d}),
-    el('p','note','Straight-line miles. Driving will be further.'),el('h3','','Towns closest to the middle'),ul,el('p','note','Your entries are saved in this browser only. Postcodes and small places are looked up with postcodes.io. Town data from GeoNames.'));
+  copy.onclick=async()=>{const t=title+'.\n'+homes.map((h,i)=>`${h.who} (${h.where}): about ${fmt(vals[i])}`).join('\n')+'\n'+a.href;try{await navigator.clipboard.writeText(t);copy.textContent='Copied'}catch{copy.textContent='Copying was blocked'}};
+  const pa=el('p');pa.append(a);const parts=[el('h2','',title),pa,copy];
+  if(note){const again=el('button','','Try again');again.type='button';again.id='again';again.onclick=update;parts.unshift(el('p','warn',note),again)}
+  parts.push(el('h3','',head),...homes.map((h,i)=>{const d=el('div','j'),b=el('i');b.style.width=vals[i]/top*100+'%';d.append(el('b','',h.who),el('span','',fmt(vals[i])),b);return d}),el('p','note',foot));
+  if(list.length){const ul=el('ul');for(const [n,v] of list){const l=el('li');l.append(el('span','',n),el('span','',v));ul.append(l)}parts.push(el('h3','',listHead),ul)}
+  parts.push(el('p','note','Your entries are saved in this browser only. Postcodes and small places are looked up with postcodes.io, and driving times come from OSRM. Neither is sent the names you type. Town data from GeoNames.'));
+  $('out').replaceChildren(...parts);
 }
 async function start(){
-  try{const s=JSON.parse(localStorage.getItem(KEY));if(Array.isArray(s?.rows)&&s.rows.length>1)st={rows:s.rows.map(r=>({n:String(r.n||''),q:String(r.q||''),i:r.i|0})),m:s.m==='fair'?'fair':'avg'}}catch{}
+  try{const s=JSON.parse(localStorage.getItem(KEY));if(Array.isArray(s?.rows)&&s.rows.length>1)st={rows:s.rows.map(r=>({n:String(r.n||''),q:String(r.q||''),i:r.i|0})),m:s.m==='fair'?'fair':'avg',by:s.by==='line'?'line':'drive'}}catch{}
   try{
     const r=await fetch('places.json');if(!r.ok)throw Error('places.json: '+r.status);const pl=await r.json();
     places=pl.map(([name,nat,pop,lat,lon,part])=>({name,nat,pop,lat,lon,part,k:norm(name)}));
