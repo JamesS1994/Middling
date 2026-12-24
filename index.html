@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Middling: find a fair place to meet</title>
-<meta name="description" content="Enter two or more UK towns or postcodes and find a fair place to meet, by driving time or straight line.">
+<meta name="description" content="Enter two or more UK towns or postcodes and find a fair place to meet, with things to do nearby.">
 <meta name="theme-color" content="#a80d52">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
@@ -13,7 +13,8 @@
 <form id="form" autocomplete="off"><div id="rows"></div><datalist id="towns"></datalist>
 <div class="acts"><button type="button" id="add">Add a home</button><button type="button" id="ex6">Show an example</button><button type="button" id="clear">Clear</button></div>
 <fieldset id="by"><legend>Work out the middle by</legend><label><input type="radio" name="by" id="drive" value="drive" checked>Driving time</label><label><input type="radio" name="by" id="line" value="line">Straight line</label></fieldset>
-<fieldset id="how" hidden><legend>What matters most</legend><label><input type="radio" name="m" id="avg" value="avg" checked><span id="avgText">Least driving overall</span></label><label><input type="radio" name="m" id="fair" value="fair">Nobody goes too far</label></fieldset></form>
+<fieldset id="how" hidden><legend>What matters most</legend><label><input type="radio" name="m" id="avg" value="avg" checked><span id="avgText">Least driving overall</span></label><label><input type="radio" name="m" id="fair" value="fair">Nobody goes too far</label></fieldset>
+<fieldset id="ideas"><legend>What do you fancy doing?</legend><div id="chips"></div><input id="extra" aria-label="Other ideas" placeholder="Other ideas, such as bowling, spa"></fieldset></form>
 <div id="map" role="region" aria-label="Map of the UK"></div>
 <section id="out" aria-live="polite"><p>Loading the map…</p></section>
 <script src="vendor/leaflet/leaflet.js"></script>
