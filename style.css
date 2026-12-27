@@ -3,11 +3,11 @@
 @font-face{font-family:Overpass;font-weight:800;font-display:swap;src:url(vendor/overpass/overpass-latin-800-normal.woff2) format('woff2')}
 :root{color-scheme:light dark;--bg:light-dark(#fff,#122731);--ink:light-dark(#13242e,#eef6f7);--soft:light-dark(#4b606b,#a9c0c9);--line:light-dark(#b9c9cf,#3a5662);--sea:light-dark(#bfe3ee,#0b1a21);--pop:light-dark(#c4105f,#ff6fae);--onpop:light-dark(#fff,#2b0415);--head:#a80d52}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Overpass,'Segoe UI',Arial,sans-serif;display:grid;grid-template-columns:minmax(300px,400px) minmax(0,1fr);grid-template-rows:auto auto 1fr;min-height:100dvh}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Overpass,'Segoe UI',Arial,sans-serif;display:grid;grid-template-columns:minmax(300px,400px) minmax(0,1fr);grid-template-rows:auto auto auto 1fr;min-height:100dvh}
 header{background:var(--head);color:#fff;padding:18px 20px;display:flex;gap:14px;align-items:center}
 header svg{width:52px;flex:none}h1{font-size:32px;line-height:1.05;margin:0;font-weight:800}header p{margin:2px 0 0}
-#map{grid-column:2;grid-row:1/4;position:sticky;top:0;height:100dvh;background:var(--sea);font:inherit;z-index:0}
-form,#out{padding:18px 20px}form{padding-bottom:0}
+#map{grid-column:2;grid-row:1/5;position:sticky;top:0;height:100dvh;background:var(--sea);font:inherit;z-index:0}
+form,#out{padding:18px 20px}form{padding-bottom:0}#want{padding:0 20px}
 h2{font-size:26px;line-height:1.12;margin:0 0 6px;font-weight:800}h3{font-size:17px;margin:20px 0 6px}p{margin:0 0 8px}
 .row{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr) 44px;gap:6px;margin-bottom:10px}
 .row p{grid-column:1/4;font-size:14px;color:var(--soft);margin:0;line-height:1.35}.row p.bad{color:var(--pop);font-weight:600}
